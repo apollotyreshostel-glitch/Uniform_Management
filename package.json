@@ -4,6 +4,7 @@
   "private": true,
   "description": "Enterprise Uniform Store Management System (React + Vite Frontend & Express Backend Starter)",
   "scripts": {
+    "postinstall": "npm --prefix frontend install --include=dev",
     "install:all": "npm --prefix frontend install && npm --prefix backend install",
     "dev": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",

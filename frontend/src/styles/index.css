@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-50: 245 243 255;
+  --brand-100: 237 233 254;
+  --brand-200: 221 214 254;
+  --brand-300: 196 181 253;
+  --brand-400: 167 139 250;
+  --brand-500: 139 92 246;
+  --brand-600: 124 58 237;
+  --brand-700: 109 40 217;
+  --brand-800: 91 33 182;
+  --brand-900: 76 29 149;
+  --accent-500: 139 92 246;
+  --accent-600: 124 58 237;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: #f7f6fb;
+  color: #161224;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.dark body {
+  background-color: #0e0c18;
+  color: #f3f1fa;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(109, 40, 217, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(109, 40, 217, 0.4);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.25);
+}
+
+/* Reusable enterprise surface utilities */
+@layer components {
+  .surface-card {
+    @apply bg-white dark:bg-[#171426] border border-slate-200/80 dark:border-[#2a2540] rounded-2xl shadow-card;
+  }
+  .input-base {
+    @apply w-full rounded-xl border border-slate-200 dark:border-[#322c4a] bg-white dark:bg-[#120f1f] px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 transition;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 hover:bg-brand-800 active:bg-brand-900 text-white font-medium text-sm px-4 py-2 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-[#322c4a] bg-white dark:bg-[#1c1830] hover:bg-slate-50 dark:hover:bg-[#241f3b] text-slate-700 dark:text-slate-200 font-medium text-sm px-4 py-2 transition disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium text-sm px-4 py-2 transition disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .table-header {
+    @apply bg-slate-50/90 dark:bg-[#1e1a30] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400;
+  }
+}
+
+/* Print styles for Issue Slip */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-issue-slip,
+  #printable-issue-slip * {
+    visibility: visible !important;
+  }
+  #printable-issue-slip {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: white !important;
+    color: #111827 !important;
+    padding: 28px !important;
+    box-shadow: none !important;
+    border: none !important;
+    z-index: 99999 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

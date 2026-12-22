@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { loadState, saveState, resetStateToSeed } from '../services/storageService';
+import { apiService, IS_API_CONFIGURED } from '../services/apiService';
 import {
   computeInventoryLedger,
   hasPermission,
@@ -14,10 +15,62 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [state, setState] = useState(() => loadState());
   const [toasts, setToasts] = useState([]);
+  const [dbStatus, setDbStatus] = useState(IS_API_CONFIGURED ? 'connecting' : 'local');
+  const hydratedFromApiRef = useRef(false);
+  const skipNextSyncRef = useRef(false);
+  const syncTimerRef = useRef(null);
 
-  // Persist to localStorage on every state update
+  // Hydrate from MongoDB backend on startup when VITE_API_BASE_URL is configured
+  useEffect(() => {
+    if (!IS_API_CONFIGURED) return;
+    let cancelled = false;
+    apiService
+      .bootstrap()
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.data && Array.isArray(res.data.categories) && res.data.categories.length > 0) {
+          skipNextSyncRef.current = true;
+          hydratedFromApiRef.current = true;
+          setState((prev) => ({
+            ...prev,
+            ...res.data,
+            settings: res.data.settings
+              ? { ...prev.settings, ...res.data.settings }
+              : prev.settings,
+          }));
+          setDbStatus('connected');
+        } else {
+          hydratedFromApiRef.current = true;
+          setDbStatus('connected');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDbStatus('local');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist to localStorage immediately & debounce-sync to MongoDB when connected
   useEffect(() => {
     saveState(state);
+    if (!IS_API_CONFIGURED || !hydratedFromApiRef.current) return;
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      apiService.syncState(state).catch((err) => {
+        console.warn('[Sync] Backend sync failed, kept locally:', err.message);
+      });
+    }, 600);
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
   }, [state]);
 
   // Apply dynamic theme colors & dark mode globally
@@ -952,7 +1005,20 @@ export function AppProvider({ children }) {
   }, []);
 
   // ---------------- RESET DEMO DATA ----------------
-  const resetDemoData = useCallback(() => {
+  const resetDemoData = useCallback(async () => {
+    if (IS_API_CONFIGURED && hydratedFromApiRef.current) {
+      try {
+        const res = await apiService.resetState();
+        if (res?.data) {
+          skipNextSyncRef.current = true;
+          setState(res.data);
+          notify('Database & demo data reset to defaults', 'info');
+          return;
+        }
+      } catch (err) {
+        console.warn('[Reset] Backend reset unavailable, resetting locally:', err.message);
+      }
+    }
     const fresh = resetStateToSeed();
     setState(fresh);
     notify('Demo data has been reset to defaults', 'info');
@@ -960,6 +1026,7 @@ export function AppProvider({ children }) {
 
   const value = {
     state,
+    dbStatus,
     activeUser,
     activeRole,
     can,

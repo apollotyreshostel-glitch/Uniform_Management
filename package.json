@@ -2,12 +2,14 @@
   "name": "uniform-store-management",
   "version": "1.0.0",
   "private": true,
-  "description": "Enterprise Uniform Store Management System (React + Vite Frontend & Express Backend Starter)",
+  "description": "Enterprise Uniform Store Management System (React + Vite Frontend & Express + MongoDB Backend)",
   "scripts": {
     "postinstall": "npm --prefix frontend ci --include=dev",
     "install:all": "npm --prefix frontend install && npm --prefix backend install",
     "dev": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
+    "start:backend": "npm --prefix backend start",
+    "seed": "npm --prefix backend run seed",
     "build": "npm --prefix frontend run build",
     "preview": "npm --prefix frontend run preview"
   }

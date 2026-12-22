@@ -1,114 +1,109 @@
-# UniformVault — Uniform Store Management System
+# UniformVault — Uniform Store Management System (Full-Stack)
 
-Enterprise-grade **Uniform Store Management Web Application** built with **React + Vite + Tailwind CSS** (Phase 1: complete interactive frontend with centralized `localStorage` persistence) and a **Node.js + Express** starter backend (ready for Phase 2 MongoDB integration).
+Enterprise-grade **Uniform Store Management Web Application** with:
+- **Frontend**: React 18 + Vite + Tailwind CSS + Recharts + ExcelJS + PptxGenJS
+- **Backend**: Node.js + Express + MongoDB (Mongoose) + JWT Auth + Helmet + CORS + Rate Limiting
+- **Hybrid Persistence**: Connects to MongoDB automatically when `VITE_API_BASE_URL` is set and reachable, with seamless `localStorage` fallback when running offline.
 
-## Features Overview
+---
 
-1. **Dashboard**
-   - 8 Live KPI cards: Total Categories, Total Uniform Types, Total Available Stock, Total Uniforms Issued, Total Stock Arrived, Low Stock Items, Pending Requirements, Total Stock Value.
-   - 6 Interactive Recharts charts: Category-wise stock, Uniform-wise issues, Monthly issue trends, Stock arrival trends, Available vs Issued ratio, Size-wise inventory distribution.
-   - Operational panels: Recent Issues, Recent Stock Arrivals, Low Stock Alerts, Recent Activities.
-   - Global filters: Financial Year, Date Range, Category, Uniform Type.
-   - **Download PPT** (`PptxGenJS`): Exports a 9-slide branded executive PowerPoint reflecting the currently active dashboard filters and live data.
-
-2. **Issue Module**
-   - Dynamic category-to-uniform loading driven directly by the Admin Panel mapping.
-   - Multi-row uniform transaction builder with independent uniform dropdown, uniform-specific size dropdown, quantity input, and real-time available stock indicator.
-   - Strict validation against negative stock and over-issuing across duplicate SKU rows.
-   - Automatic unique reference generation (`ISS-YYYY-XXXX`), instant stock deduction, searchable/filterable issue history, and **Printable / Downloadable Issue Slip**.
-
-3. **Reports Module**
-   - Separate tabbed reports: **Issue Report**, **Stock Report**, and **Arrived Stock Report**.
-   - Search, Category, Uniform, and Date filters with pagination.
-   - **Excel Export** (`ExcelJS`): Professionally formatted `.xlsx` download exporting only the currently filtered data with summary totals.
-
-4. **Stock Module**
-   - Real-time stock ledger formula:
-     `Available Stock = Opening Stock + Arrived Stock + Returned Stock - Issued Stock - Damaged Stock (+ Adjustments)`
-   - Size-wise Stock, Category-wise Stock, and unified Movement History.
-   - Modals for Add Arrival, Returned Stock, Damaged Entry, Stock Adjustment, and SKU Minimum Stock thresholds.
-
-5. **Plans & Budget Module**
-   - Demand forecasting scenarios pulling live store inventory automatically.
-   - Dynamic calculation of Total Expected Employees, Uniform Requirements, Additional Purchase Qty, Unit Cost, and Total Projected Budget.
-   - Full CRUD for scenarios, side-by-side **Compare Scenarios** view, and Recharts cost breakdowns.
-
-6. **Notes Module (To-Do)**
-   - Create, edit, delete, complete/reopen tasks with Priority (`High`/`Medium`/`Low`), Due Date, Assigned User, Overdue alerts, search, and filters.
-
-7. **Admin Panel & Activity Logs**
-   - **Appearance Settings**: App name, subtitle, logo upload, primary/secondary color pickers, theme presets, light/dark mode, sidebar configuration, customizable nav labels, Reset Demo Data.
-   - **User Management**: Create/edit/delete users, activate/deactivate, assign roles, reset passwords.
-   - **Role & Permission Management**: Custom roles with granular View/Create/Edit/Delete/Export permissions across all 7 modules (switch demo session user in top-right menu to test permissions immediately).
-   - **Category, Uniform, Size & Category-to-Uniform Mapping**: Dynamically controls Issue, Stock, Reports, Dashboard, and Plans.
-   - **Activity Logs**: Full audit trail across all modules.
-
-## Project Structure
-
-```text
-uniform-store-management/
-  frontend/
-    src/
-      components/
-        admin/        # Appearance, Users/Roles, Catalog/Mapping, Activity Logs
-        shared/       # IssueSlipModal
-        ui/           # Reusable Badges, Modals, Pagination, KPI cards, Toasts
-      context/        # Centralized AppContext with localStorage persistence
-      hooks/          # usePermissions hook
-      layouts/        # Responsive AppLayout (Sidebar + Topbar)
-      pages/          # Dashboard, Issue, Reports, Stock, PlansBudget, Notes, AdminPanel
-      services/       # seedData, storageService, apiService (stub), excelService, pptService
-      styles/         # Tailwind + CSS theme variables + Print styles
-      utils/          # formatters, inventory ledger calculator, theme helpers
-      App.jsx
-      main.jsx
-    package.json
-  backend/
-    src/
-      config/         # Env & future MongoDB connector
-      controllers/    # Starter health controller
-      middleware/     # Error & 404 handlers
-      models/         # Future Mongoose schema registry
-      routes/         # Express router starter
-      server.js       # Express entry point
-    .env.example
-    package.json
-  package.json
-  README.md
-```
-
-## Getting Started
+## 1. Local Setup
 
 ### Prerequisites
-- Node.js v18+ and npm
+- Node.js 18+
+- MongoDB (local or MongoDB Atlas free cluster)
 
-### 1. Install Dependencies
+### Install Dependencies
 ```bash
 npm run install:all
 ```
-(Or install inside `frontend/` and `backend/` individually with `npm install`.)
 
-### 2. Run the Frontend
+### Environment Files
+Local `.env` files are gitignored (never commit real secrets):
+- `backend/.env` (copy from `backend/.env.example`)
+- `frontend/.env` (copy from `frontend/.env.example`)
+
+### Run Locally
 ```bash
+# Terminal 1 — Backend (Express + MongoDB)
+npm run dev:backend
+
+# Terminal 2 — Frontend (Vite)
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
+- Frontend: `http://localhost:5173`
+- Backend Health Check: `http://localhost:5000/api/health`
+- Optional manual seed: `npm run seed` (auto-seeds on first start if `AUTO_SEED=true` and database is empty)
 
-### 3. Build Frontend for Production
-```bash
-npm run build
-```
+---
 
-### 4. Run Backend Starter (Optional)
-```bash
-npm run dev:backend
-```
-Health check: `http://localhost:5000/api/health`
+## 2. Production Deployment Guide
 
-## Data Persistence & Reset
-- All frontend data and transactions persist in browser `localStorage` under key `usms_enterprise_state_v1`.
-- Use **Admin Panel → Appearance → Reset Demo Data** anytime to restore the initial realistic dataset.
+### Step 1: MongoDB Atlas
+1. Create a free M0 cluster on [MongoDB Atlas](https://www.mongodb.com/atlas).
+2. Under **Database Access**, create a database user with read/write access.
+3. Under **Network Access**, allow `0.0.0.0/0` (required for Render/Railway dynamic IPs).
+4. Copy the connection string:
+   ```text
+   mongodb+srv://<USER>:<PASSWORD>@<CLUSTER>.mongodb.net/uniform_store_db?retryWrites=true&w=majority
+   ```
 
-## Phase 2 Ready
-- API calls can be plugged into `frontend/src/services/apiService.js` without modifying UI components.
-- Backend folder structure (`models/`, `controllers/`, `routes/`, `config/db.js`) is ready for MongoDB + JWT authentication.
+### Step 2: Deploy Backend (Render — `render.yaml` included)
+1. Push this repository to GitHub.
+2. In [Render](https://render.com), choose **New → Blueprint** (or **Web Service** with Root Directory `backend`, Build `npm ci`, Start `npm start`).
+3. Set Environment Variables:
+   - `NODE_ENV=production`
+   - `MONGODB_URI=<your MongoDB Atlas URI>`
+   - `CORS_ORIGIN=https://<your-vercel-app>.vercel.app` (supports comma-separated origins)
+   - `JWT_SECRET=<long random string>`
+   - `JWT_EXPIRES_IN=7d`
+   - `AUTO_SEED=true`
+4. Verify `https://<your-backend>.onrender.com/api/health` returns `"connected": true`.
+
+### Step 3: Deploy Frontend (Vercel — `vercel.json` included)
+1. Import repository **`apollotyreshostel-glitch/Uniform_Management`**, branch **`main`**.
+2. Keep Build Settings:
+   - **Root Directory**: *(empty / `.`)*
+   - **Framework**: `Vite`
+   - **Install Command**: `npm --prefix frontend ci --include=dev`
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `frontend/dist`
+3. Add Environment Variable in Vercel:
+   - `VITE_API_BASE_URL=https://<your-backend>.onrender.com/api`
+4. Redeploy. All frontend changes now persist to MongoDB automatically.
+
+---
+
+## 3. Backend API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/health` | Server & MongoDB connection health |
+| `POST` | `/api/auth/login` | Email/username login (returns JWT) |
+| `GET` | `/api/auth/me` | Current user info (Bearer JWT) |
+| `GET` | `/api/bootstrap` | Load full `v2` app state from MongoDB |
+| `PUT` | `/api/state/sync` | Sync full `v2` state snapshot to MongoDB |
+| `POST` | `/api/state/reset` | Reset DB & re-seed demo data |
+| `CRUD` | `/api/categories` | Categories |
+| `CRUD` | `/api/common-items` | Common Uniform Items |
+| `CRUD` | `/api/uniform-types` | Uniform Types |
+| `CRUD` | `/api/sizes` | Sizes |
+| `GET/PUT` | `/api/category-mappings` | Category → Uniform Type & qty/person |
+| `CRUD` | `/api/issues` | Uniform Issues (optional ID, special items) |
+| `PATCH` | `/api/issues/:id/assign-id` | Assign Trainee ID to Pending ID issue |
+| `CRUD` | `/api/stock/arrivals` | Stock Arrivals (no supplier) |
+| `POST` | `/api/stock/edit` | Manual Stock Edit (separate log) |
+| `CRUD` | `/api/stock/manual-edits` | Manual Stock Edit history |
+| `GET` | `/api/stock/opening` | Opening balances & min overrides |
+| `CRUD` | `/api/plans` | Planning & Budget scenarios |
+| `CRUD` | `/api/notes` | To-Do tasks |
+| `CRUD` | `/api/users` | Users (bcrypt hashed passwords) |
+| `CRUD` | `/api/roles` | Roles & Permissions |
+| `GET/PUT` | `/api/settings` | Branding & Appearance settings |
+| `CRUD` | `/api/activity-logs` | Audit trail logs |
+
+### Demo Accounts (Seeded)
+- Super Admin: `arjun.mehta@uniformvault.in` / `Password@123`
+- Store Manager: `priya.nair@uniformvault.in` / `Password@123`
+- Issue Operator: `ravi.kumar@uniformvault.in` / `Password@123`
+- Auditor: `sneha.iyer@uniformvault.in` / `Password@123`

@@ -1,33 +1,54 @@
-// Future-ready REST API client structure for Phase 2 MongoDB/Express integration.
-// In Phase 1, the frontend operates fully against localStorage via AppContext.
+// REST API client connecting frontend to Express + MongoDB backend.
+// Gracefully falls back to localStorage when VITE_API_BASE_URL is empty or backend is unreachable.
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+export const API_BASE_URL = RAW_BASE;
+export const IS_API_CONFIGURED = Boolean(RAW_BASE);
 
-async function request(endpoint, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
-  if (!response.ok) {
-    throw new Error(`API error (${response.status}): ${response.statusText}`);
+function getAuthHeader() {
+  try {
+    const token = window.localStorage.getItem('usms_auth_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
   }
-  return response.json();
+}
+
+async function request(endpoint, options = {}, timeoutMs = 8000) {
+  if (!RAW_BASE) throw new Error('API_BASE_URL not configured');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${RAW_BASE}${endpoint}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeader(),
+        ...(options.headers || {}),
+      },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.message || `API error (${response.status})`);
+    }
+    return response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const apiService = {
   health: () => request('/health'),
-  // Planned Phase 2 endpoints:
-  // dashboard: { getSummary: (params) => request(`/dashboard?${new URLSearchParams(params)}`) },
-  // issues: { list: () => request('/issues'), create: (payload) => request('/issues', { method: 'POST', body: JSON.stringify(payload) }) },
-  // stock: { list: () => request('/stock'), addTransaction: (payload) => request('/stock/transactions', { method: 'POST', body: JSON.stringify(payload) }) },
-  // categories: { list: () => request('/categories'), save: (payload) => request('/categories', { method: 'POST', body: JSON.stringify(payload) }) },
-  // uniforms: { list: () => request('/uniforms'), save: (payload) => request('/uniforms', { method: 'POST', body: JSON.stringify(payload) }) },
-  // plans: { list: () => request('/plans'), save: (payload) => request('/plans', { method: 'POST', body: JSON.stringify(payload) }) },
-  // notes: { list: () => request('/notes'), save: (payload) => request('/notes', { method: 'POST', body: JSON.stringify(payload) }) },
-  // admin: { getSettings: () => request('/admin/settings'), updateSettings: (payload) => request('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }) },
+  bootstrap: () => request('/bootstrap'),
+  syncState: (statePayload) =>
+    request('/state/sync', { method: 'PUT', body: JSON.stringify(statePayload) }, 12000),
+  resetState: () => request('/state/reset', { method: 'POST' }, 12000),
+  login: (credentials) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  me: () => request('/auth/me'),
 };
 
 export default apiService;

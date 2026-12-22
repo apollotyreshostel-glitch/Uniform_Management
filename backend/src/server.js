@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -9,16 +12,27 @@ import { seedDatabaseIfNeeded } from './seed/seedData.js';
 import apiRoutes from './routes/index.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
+const hasFrontendBuild = fs.existsSync(frontendIndexHtml);
+
 const app = express();
 
 // Trust proxy headers when deployed behind Render / Railway / Vercel / Nginx
 app.set('trust proxy', 1);
 
-app.use(helmet());
+app.use(
+  helmet({
+    // Disabled so Google Fonts, uploaded data-URL logos, and Vite SPA assets render cleanly
+    contentSecurityPolicy: false,
+  })
+);
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow server-to-server / curl requests without Origin header
+      // Allow same-origin / server-to-server / curl requests without Origin header
       if (!origin) return callback(null, true);
       if (config.corsOrigins.includes('*') || config.corsOrigins.includes(origin)) {
         return callback(null, true);
@@ -42,16 +56,27 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan(config.nodeEnv === 'production' ? 'combined' : 'dev'));
 
-app.get('/', (_req, res) => {
-  res.json({
-    name: 'Uniform Store Management System API',
-    status: 'running',
-    database: getDbStatus(),
-    health: '/api/health',
-  });
-});
-
 app.use('/api', apiRoutes);
+
+if (hasFrontendBuild) {
+  // Single-service full-stack mode (e.g., Render Web Service from repo root)
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    return res.sendFile(frontendIndexHtml);
+  });
+} else {
+  // Standalone API mode (e.g., Render Web Service with Root Directory = backend)
+  app.get('/', (_req, res) => {
+    res.json({
+      name: 'Uniform Store Management System API',
+      status: 'running',
+      database: getDbStatus(),
+      health: '/api/health',
+    });
+  });
+}
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
@@ -63,9 +88,12 @@ async function startServer() {
     if (config.autoSeed) {
       await seedDatabaseIfNeeded({ force: false });
     }
-    server = app.listen(config.port, () => {
+    server = app.listen(config.port, '0.0.0.0', () => {
       console.log(
-        `[API] Server running in ${config.nodeEnv} mode on http://localhost:${config.port}`
+        `[API] Server running in ${config.nodeEnv} mode on http://0.0.0.0:${config.port}`
+      );
+      console.log(
+        `[API] Mode: ${hasFrontendBuild ? 'Full-stack (API + frontend/dist)' : 'API only'}`
       );
       console.log(`[API] Allowed CORS origins: ${config.corsOrigins.join(', ')}`);
     });

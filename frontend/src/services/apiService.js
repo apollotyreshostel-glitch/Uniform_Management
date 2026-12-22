@@ -1,7 +1,8 @@
 // REST API client connecting frontend to Express + MongoDB backend.
 // Gracefully falls back to localStorage when VITE_API_BASE_URL is empty or backend is unreachable.
 
-const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const ENV_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const RAW_BASE = ENV_BASE || (import.meta.env.PROD ? '/api' : '');
 export const API_BASE_URL = RAW_BASE;
 export const IS_API_CONFIGURED = Boolean(RAW_BASE);
 

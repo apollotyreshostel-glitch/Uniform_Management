@@ -66,9 +66,9 @@ export function applyBranding(settings = {}) {
   const manifestLink = document.getElementById('app-manifest-link');
   if (!manifestLink) return;
 
-  // Use server-side dynamic manifest when running from same-origin /api backend
-  if (API_BASE_URL === '/api' && !appIconUrl?.startsWith('data:')) {
-    manifestLink.setAttribute('href', '/api/manifest.webmanifest');
+  // Use server-side dynamic manifest when running against live API without inline data URL icon
+  if (API_BASE_URL && !appIconUrl?.startsWith('data:')) {
+    manifestLink.setAttribute('href', `${API_BASE_URL}/manifest.webmanifest`);
     return;
   }
 

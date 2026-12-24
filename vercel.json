@@ -3,6 +3,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
   "framework": "vite",
+  "build": {
+    "env": {
+      "VITE_API_BASE_URL": "https://uniform-management-fk6n.onrender.com/api"
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

@@ -3,19 +3,21 @@ import mongoose from 'mongoose';
 
 dotenv.config();
 
-const rawCors = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const rawCors =
+  process.env.CORS_ORIGIN ||
+  'https://uniform-management-59rc.vercel.app,https://uniform-management-fk6n.onrender.com';
 
 export const config = {
   port: Number(process.env.PORT) || 5000,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv: process.env.NODE_ENV || 'production',
   corsOrigins: rawCors
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean),
-  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/uniform_store_db',
+  mongoUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || 'uniformvault_fallback_dev_secret_change_me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  autoSeed: String(process.env.AUTO_SEED || 'true').toLowerCase() === 'true',
+  autoSeed: String(process.env.AUTO_SEED || 'false').toLowerCase() === 'true',
 };
 
 let connectionListenersAttached = false;

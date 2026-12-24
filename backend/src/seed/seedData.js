@@ -19,26 +19,22 @@ import {
 } from '../models/index.js';
 
 export async function seedDatabaseIfNeeded({ force = false } = {}) {
-  const existingCount = await Category.countDocuments();
-  if (existingCount > 0 && !force) {
-    console.log('[Seed] Database already populated — skipping auto-seed.');
+  // Check User count (not Category count) since categories are intentionally empty on a clean DB
+  const existingUsers = await User.countDocuments();
+  if (existingUsers > 0 && !force) {
+    console.log('[Seed] Database already initialized with user account(s) — skipping auto-seed.');
     return false;
   }
 
-  console.log(`[Seed] ${force ? 'Resetting and re-seeding' : 'Seeding'} MongoDB with initial UniformVault v2 data...`);
+  console.log(`[Seed] ${force ? 'Resetting database' : 'Initializing empty database'} with Super Admin account only...`);
   const seed = createSeedData();
 
   const userDocs = [];
   for (const u of seed.users) {
     const { password, ...rest } = u;
-    const passwordHash = await bcrypt.hash(password || 'Password@123', 10);
+    const passwordHash = await bcrypt.hash(password, 10);
     userDocs.push({ ...rest, passwordHash });
   }
-
-  const mappingDocs = Object.entries(seed.categoryUniformMap).map(([categoryId, assignments]) => ({
-    categoryId,
-    assignments,
-  }));
 
   await Promise.all([
     AppSetting.deleteMany({}),
@@ -62,20 +58,8 @@ export async function seedDatabaseIfNeeded({ force = false } = {}) {
     AppSetting.create({ key: 'default', ...seed.settings, activeUserId: seed.activeUserId }),
     Role.insertMany(seed.roles),
     User.insertMany(userDocs),
-    Category.insertMany(seed.categories),
-    Size.insertMany(seed.sizes),
-    CommonItem.insertMany(seed.commonItems),
-    UniformType.insertMany(seed.uniformTypes),
-    CategoryUniformMap.insertMany(mappingDocs),
-    StockOpening.insertMany(seed.stockOpening),
-    StockArrival.insertMany(seed.stockArrivals),
-    ManualStockEdit.insertMany(seed.manualStockEdits),
-    Issue.insertMany(seed.issues),
-    PlanningScenario.insertMany(seed.planningScenarios),
-    Note.insertMany(seed.notes),
-    ActivityLog.insertMany(seed.activityLogs),
   ]);
 
-  console.log('[Seed] MongoDB seed complete.');
+  console.log('[Seed] Clean reset complete. Only Super Admin (username: superadmin) exists.');
   return true;
 }

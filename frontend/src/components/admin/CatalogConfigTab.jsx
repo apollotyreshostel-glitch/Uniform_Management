@@ -744,7 +744,7 @@ export function MappingTab({ canEdit }) {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-[#26213c]">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Uniform Type Assignment — {selectedCat?.name}
+              Uniform Type Assignment {selectedCat ? `— ${selectedCat.name}` : ''}
             </h3>
             <p className="text-xs text-slate-500">
               Assigned uniform types appear automatically on the Issue page and drive Plans & Budget demand calculations.
@@ -753,6 +753,11 @@ export function MappingTab({ canEdit }) {
           <Badge variant="brand">{assignments.size} Type(s) Assigned</Badge>
         </div>
 
+        {!selectedCat ? (
+          <p className="text-xs text-slate-500 py-8 text-center">
+            Create at least one category and uniform type first to configure assignments.
+          </p>
+        ) : (
         <div className="space-y-4">
           {state.commonItems.map((ci) => {
             const types = state.uniformTypes.filter((u) => u.commonItemId === ci.id);
@@ -816,6 +821,7 @@ export function MappingTab({ canEdit }) {
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );

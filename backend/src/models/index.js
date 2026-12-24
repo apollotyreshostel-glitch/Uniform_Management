@@ -15,9 +15,12 @@ const baseOptions = {
 const appSettingSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true, default: 'default' },
+    siteName: { type: String, default: 'UniformVault — Store Management System' },
     appName: { type: String, default: 'UniformVault' },
     appSubtitle: { type: String, default: 'Store Management System' },
     logoUrl: { type: String, default: null },
+    appIconUrl: { type: String, default: null },
+    faviconUrl: { type: String, default: null },
     primaryColor: { type: String, default: '#7c3aed' },
     secondaryColor: { type: String, default: '#a78bfa' },
     themePreset: { type: String, default: 'violet' },
@@ -26,7 +29,7 @@ const appSettingSchema = new mongoose.Schema(
     sidebarCompact: { type: Boolean, default: false },
     currencySymbol: { type: String, default: '₹' },
     labels: { type: mongoose.Schema.Types.Mixed, default: {} },
-    activeUserId: { type: String, default: 'usr_admin' },
+    activeUserId: { type: String, default: 'usr_superadmin' },
   },
   baseOptions
 );

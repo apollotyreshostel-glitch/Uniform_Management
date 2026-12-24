@@ -60,7 +60,7 @@ export async function getBootstrapState(_req, res, next) {
     });
 
     const settingsObj = settingsDoc ? settingsDoc.toJSON() : null;
-    const activeUserId = settingsObj?.activeUserId || users[0]?.id || 'usr_admin';
+    const activeUserId = settingsObj?.activeUserId || users[0]?.id || 'usr_superadmin';
     if (settingsObj) {
       delete settingsObj.key;
       delete settingsObj.activeUserId;
@@ -69,7 +69,7 @@ export async function getBootstrapState(_req, res, next) {
     return res.json({
       status: 'ok',
       data: {
-        version: 2,
+        version: 3,
         activeUserId,
         settings: settingsObj || undefined,
         roles: roles.map((r) => r.toJSON()),
@@ -134,7 +134,7 @@ export async function syncFullState(req, res, next) {
     const settingsUpdate = {
       key: 'default',
       ...(payload.settings || {}),
-      activeUserId: payload.activeUserId || 'usr_admin',
+      activeUserId: payload.activeUserId || 'usr_superadmin',
     };
 
     await Promise.all([

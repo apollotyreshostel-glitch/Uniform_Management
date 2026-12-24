@@ -8,7 +8,11 @@ import {
   stockSkuKey,
 } from '../utils/inventory';
 import { applyThemeColors } from '../utils/theme';
+import { applyBranding } from '../utils/branding';
 import { generateId, generateRefNo, todayISO } from '../utils/formatters';
+
+const SESSION_KEY = 'usms_session_user_id';
+const TOKEN_KEY = 'usms_auth_token';
 
 const AppContext = createContext(null);
 
@@ -16,9 +20,45 @@ export function AppProvider({ children }) {
   const [state, setState] = useState(() => loadState());
   const [toasts, setToasts] = useState([]);
   const [dbStatus, setDbStatus] = useState(IS_API_CONFIGURED ? 'connecting' : 'local');
+  const [sessionUserId, setSessionUserId] = useState(() => {
+    try {
+      return window.localStorage.getItem(SESSION_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const hydratedFromApiRef = useRef(false);
   const skipNextSyncRef = useRef(false);
   const syncTimerRef = useRef(null);
+
+  // Capture Chrome PWA install prompt so users can install the app directly
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const onInstalled = () => {
+      setInstallPromptEvent(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const installApp = useCallback(async () => {
+    if (!installPromptEvent) return false;
+    installPromptEvent.prompt();
+    const choice = await installPromptEvent.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setInstallPromptEvent(null);
+      return true;
+    }
+    return false;
+  }, [installPromptEvent]);
 
   // Hydrate from MongoDB backend on startup when VITE_API_BASE_URL is configured
   useEffect(() => {
@@ -28,7 +68,7 @@ export function AppProvider({ children }) {
       .bootstrap()
       .then((res) => {
         if (cancelled) return;
-        if (res?.data && Array.isArray(res.data.categories) && res.data.categories.length > 0) {
+        if (res?.data && Array.isArray(res.data.users) && res.data.users.length > 0) {
           skipNextSyncRef.current = true;
           hydratedFromApiRef.current = true;
           setState((prev) => ({
@@ -73,20 +113,15 @@ export function AppProvider({ children }) {
     };
   }, [state]);
 
-  // Apply dynamic theme colors & dark mode globally
+  // Apply dynamic theme colors, dark mode, site name, favicon, app icon & PWA manifest globally
   useEffect(() => {
-    const { primaryColor, secondaryColor, darkMode, appName } = state.settings;
+    const { primaryColor, secondaryColor, darkMode } = state.settings;
     applyThemeColors(primaryColor, secondaryColor);
     const html = document.documentElement;
     if (darkMode) html.classList.add('dark');
     else html.classList.remove('dark');
-    if (appName) document.title = `${appName} — Uniform Store Management`;
-  }, [
-    state.settings.primaryColor,
-    state.settings.secondaryColor,
-    state.settings.darkMode,
-    state.settings.appName,
-  ]);
+    applyBranding(state.settings);
+  }, [state.settings]);
 
   const notify = useCallback((message, type = 'success') => {
     const id = generateId('toast');
@@ -100,12 +135,104 @@ export function AppProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const isAuthenticated = Boolean(
+    sessionUserId && state.users.some((u) => u.id === sessionUserId && u.active !== false)
+  );
+
   const activeUser = useMemo(() => {
     return (
+      state.users.find((u) => u.id === sessionUserId) ||
       state.users.find((u) => u.id === state.activeUserId) ||
-      state.users[0] || { id: 'usr_admin', name: 'Admin', roleId: 'role_super_admin' }
+      state.users[0] || { id: 'usr_superadmin', name: 'Super Admin', username: 'superadmin', roleId: 'role_super_admin' }
     );
-  }, [state.users, state.activeUserId]);
+  }, [state.users, sessionUserId, state.activeUserId]);
+
+  const login = useCallback(
+    async (identifier, password) => {
+      const cleanId = String(identifier || '').trim().toLowerCase();
+      if (!cleanId || !password) {
+        return { ok: false, error: 'Please enter username/email and password.' };
+      }
+
+      // Try backend bcrypt/JWT login first when API is connected
+      if (IS_API_CONFIGURED && hydratedFromApiRef.current) {
+        try {
+          const res = await apiService.login({ username: cleanId, email: cleanId, password });
+          if (res?.token && res?.user) {
+            try {
+              window.localStorage.setItem(TOKEN_KEY, res.token);
+              window.localStorage.setItem(SESSION_KEY, res.user.id);
+            } catch {
+              // ignore storage errors
+            }
+            setSessionUserId(res.user.id);
+            setState((prev) => ({
+              ...prev,
+              activeUserId: res.user.id,
+              users: prev.users.map((u) =>
+                u.id === res.user.id ? { ...u, lastLogin: new Date().toISOString() } : u
+              ),
+              activityLogs: withLog(prev, 'Login', 'Auth', `${res.user.name} signed in`),
+            }));
+            notify(`Welcome back, ${res.user.name}`);
+            return { ok: true, user: res.user };
+          }
+        } catch (err) {
+          // If backend returned an explicit auth failure, surface it directly
+          if (/invalid|inactive|required/i.test(err.message || '')) {
+            return { ok: false, error: err.message };
+          }
+          // Otherwise fall through to local credential check when offline
+        }
+      }
+
+      const match = state.users.find(
+        (u) =>
+          (u.username?.toLowerCase() === cleanId || u.email?.toLowerCase() === cleanId) &&
+          u.password === password
+      );
+      if (!match) {
+        return { ok: false, error: 'Invalid username/email or password.' };
+      }
+      if (match.active === false) {
+        return { ok: false, error: 'This account has been deactivated. Contact Super Admin.' };
+      }
+
+      try {
+        window.localStorage.setItem(SESSION_KEY, match.id);
+      } catch {
+        // ignore storage errors
+      }
+      setSessionUserId(match.id);
+      setState((prev) => ({
+        ...prev,
+        activeUserId: match.id,
+        users: prev.users.map((u) =>
+          u.id === match.id ? { ...u, lastLogin: new Date().toISOString() } : u
+        ),
+        activityLogs: withLog(prev, 'Login', 'Auth', `${match.name} signed in`),
+      }));
+      notify(`Welcome back, ${match.name}`);
+      return { ok: true, user: match };
+    },
+    [state.users, notify]
+  );
+
+  const logout = useCallback(() => {
+    const departing = state.users.find((u) => u.id === sessionUserId)?.name || 'User';
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+      window.localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setSessionUserId('');
+    setState((prev) => ({
+      ...prev,
+      activityLogs: withLog(prev, 'Logout', 'Auth', `${departing} signed out`),
+    }));
+    notify('You have been logged out', 'info');
+  }, [state.users, sessionUserId, notify]);
 
   const activeRole = useMemo(() => {
     return state.roles.find((r) => r.id === activeUser.roleId) || state.roles[0];
@@ -1027,6 +1154,11 @@ export function AppProvider({ children }) {
   const value = {
     state,
     dbStatus,
+    isAuthenticated,
+    login,
+    logout,
+    canInstallApp: Boolean(installPromptEvent),
+    installApp,
     activeUser,
     activeRole,
     can,

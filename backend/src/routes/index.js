@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getHealth } from '../controllers/healthController.js';
+import { getPublicBranding, getDynamicManifest } from '../controllers/manifestController.js';
 import { login, getMe } from '../controllers/authController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import {
@@ -31,8 +32,10 @@ import {
 
 const router = Router();
 
-// Health
+// Health & Public Branding / PWA Manifest
 router.get('/health', getHealth);
+router.get('/public-branding', getPublicBranding);
+router.get('/manifest.webmanifest', getDynamicManifest);
 
 // Auth
 router.post('/auth/login', login);

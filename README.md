@@ -102,8 +102,7 @@ npm run dev
 | `GET/PUT` | `/api/settings` | Branding & Appearance settings |
 | `CRUD` | `/api/activity-logs` | Audit trail logs |
 
-### Demo Accounts (Seeded)
-- Super Admin: `arjun.mehta@uniformvault.in` / `Password@123`
-- Store Manager: `priya.nair@uniformvault.in` / `Password@123`
-- Issue Operator: `ravi.kumar@uniformvault.in` / `Password@123`
-- Auditor: `sneha.iyer@uniformvault.in` / `Password@123`
+### Default Super Admin Account
+- **Username**: `superadmin`
+- **Password**: `superadmin123`
+- **Role**: `Super Admin` (full access across all modules — create categories, common items, uniform types, sizes, stock, and additional users from the Admin Panel)
